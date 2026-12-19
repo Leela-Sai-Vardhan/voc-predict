@@ -37,7 +37,8 @@ voc-predict/
 ├── evaluate_model.py           # Per-class metrics & Leave-One-Cycle-Out CV benchmark
 ├── validate_new_dataset.py     # Continuous holdout validation on 12 real 100 ppm recordings
 ├── verify_final.py             # Deliverable regression & sanity check
-├── generate_ieee_figures.py    # Generates all 7 camera-ready IEEE publication figures (300 DPI)
+├── generate_ieee_figures.py    # Generates all 8 camera-ready IEEE publication figures (300 DPI)
+├── voc_predict_colab.ipynb     # Google Colab end-to-end pipeline (clone → train → validate → figures)
 ├── model.joblib                # Trained 4-class model artifact
 ├── model_meta.json             # Feature names and class label mappings
 ├── runs.jsonl                  # Append-only run tracking log
@@ -53,7 +54,7 @@ voc-predict/
 │   ├── Train/                  # Data Set.xlsx (multi-pulse laboratory recordings)
 │   └── new/                    # ZnO_VOC_Feature_Extraction_100ppm.xlsx (12 real holdouts)
 ├── figures/                    # Publication visual assets
-│   ├── ieee/                   # Camera-ready IEEE figures (fig1-7, 300 DPI rectangular standard)
+│   ├── ieee/                   # Camera-ready IEEE figures (fig1-8, 300 DPI rectangular standard)
 │   ├── old/                    # Archived preliminary, exploratory, and review assets
 │   └── README.md               # Complete figure guide & LaTeX tagging reference
 ├── docs/                       # Project documentation & laboratory protocols
@@ -78,6 +79,12 @@ cd voc-predict
 pip install -r requirements.txt
 ```
 
+### 1b. Google Colab (alternative to local setup)
+Open `voc_predict_colab.ipynb` in Google Colab and run all cells. It clones this
+public repo into `/content/voc-predict`, installs `xgboost`/`openpyxl`, rebuilds
+features, retrains, validates the 12 real recordings, regenerates the 8 figures,
+and optionally saves artifacts to Google Drive.
+
 ### 2. Feature Extraction & Verification
 Extract dynamic features from the laboratory pulse recordings:
 ```bash
@@ -96,7 +103,7 @@ python evaluate_model.py
 ```
 
 ### 4. Generate IEEE Publication Figures
-Produces all 7 camera-ready 300 DPI PNG figures in `figures/ieee/`:
+Produces all 8 camera-ready 300 DPI PNG figures in `figures/ieee/`:
 ```bash
 python generate_ieee_figures.py
 ```

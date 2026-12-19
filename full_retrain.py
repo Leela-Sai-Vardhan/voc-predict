@@ -1,4 +1,7 @@
-"""Full retraining: UCI + Data Set.xlsx + synthetic methanol = 4-class model."""
+"""Full retraining: ZnO single-sensor domain (Data Set.xlsx features + ZNO_PARAMS synthetic) = 4-class model.
+
+Pass --include-uci / --legacy to also include the UCI-1081 array data.
+"""
 import sys
 import json
 import datetime
@@ -134,7 +137,7 @@ def validate_on_real_data(clf, le, features, xlsx_path):
 real_acc = validate_on_real_data(clf, le, FEATURES,
                                  r"data sets/new/ZnO_VOC_Feature_Extraction_100ppm.xlsx")
 run_log = {
-    "timestamp": datetime.datetime.now(datetime.UTC).isoformat() + "Z",
+    "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "script": "full_retrain.py",
     "samples": len(merged),
     "classes": list(le.classes_),
@@ -144,4 +147,4 @@ run_log = {
     "real_data_accuracy": round(real_acc, 4) if real_acc is not None else None,
 }
 with open("runs.jsonl", "a") as f:
-    f.write(datetime.datetime.now(datetime.UTC).isoformat() + "Z" + " " + json.dumps(run_log) + "\n")
+    f.write(datetime.datetime.now(datetime.timezone.utc).isoformat() + " " + json.dumps(run_log) + "\n")

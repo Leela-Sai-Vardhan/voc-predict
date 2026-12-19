@@ -2,14 +2,15 @@
 """
 Generate IEEE Transactions-Standard Camera-Ready Figures (300 DPI).
 
-Outputs all 7 standardized publication figures to figures/ieee/:
+Outputs all 8 standardized publication figures to figures/ieee/:
   fig1_transient_responses.png – (a) Measured Current I(t), (b) Chemoresistive Response S(t)
   fig2_feature_boxplots.png    – Standard rectangular box plots of Smax, dS/dt, tau1, tau2
   fig3_feature_scatter.png     – 2D feature space projections showing cluster separation
   fig4_feature_importance.png  – XGBoost feature importance ranking (split gain)
-  fig5_confusion_matrix.png    – 4x4 Confusion matrix on 12 real 100 ppm holdouts (91.7% acc)
-  fig6_accuracy_comparison.png – Architectural comparison (Legacy 25% vs XGBoost 91.7% vs SVM 100%)
+  fig5_confusion_matrix.png    – 4x4 Confusion matrix on 12 real 100 ppm holdouts
+  fig6_accuracy_comparison.png – Architectural comparison (Legacy vs XGBoost vs SVM)
   fig7_confidence_analysis.png – Per-sample prediction confidence and stability across cycles
+  fig8_it_current_transients.png – Overlaid I-t current transients for all 4 VOCs (mean +/- SD, 3 cycles)
 """
 import os
 import json
@@ -236,8 +237,14 @@ print("Generating fig4_feature_importance.png ...")
 fig, ax = plt.subplots(figsize=(5.2, 3.2))
 
 importances = model.feature_importances_
-feat_labels = ['Rise Rate\n($dS/dt$)', r'$\tau_{\text{ad}, 1}$', r'$\tau_{\text{ad}, 2}$',
-               'Peak\nResponse', 'Response\nTime ($t_{90}$)']
+feat_label_map = {
+    'peak_response': 'Peak\nResponse',
+    'response_time': 'Response\nTime ($t_{90}$)',
+    'rise_rate': 'Rise Rate\n($dS/dt$)',
+    'tau_ad_1': r'$\tau_{\text{ad}, 1}$',
+    'tau_ad_2': r'$\tau_{\text{ad}, 2}$',
+}
+feat_labels = [feat_label_map.get(f, f) for f in features]
 sort_idx = np.argsort(importances)[::-1]
 sorted_imp = importances[sort_idx]
 sorted_lbl = [feat_labels[i] for i in sort_idx]
@@ -263,7 +270,7 @@ plt.close(fig)
 print("  ✓ fig4_feature_importance.png")
 
 # ═══════════════════════════════════════════════════════════════════
-# Fig 5 – Confusion Matrix (Retrained 91.7% Model)
+# Fig 5 – Confusion Matrix (Retrained Model)
 # ═══════════════════════════════════════════════════════════════════
 print("Generating fig5_confusion_matrix.png ...")
 fig, ax = plt.subplots(figsize=(4.6, 4.0))
@@ -289,7 +296,7 @@ ax.set_xticklabels(GAS_LABELS, rotation=30, ha='right')
 ax.set_yticklabels(GAS_LABELS)
 ax.set_xlabel('Predicted Label')
 ax.set_ylabel('True Label')
-ax.set_title('Confusion Matrix — Real 100 ppm Holdout\n(Retrained XGBoost, Accuracy = 91.7%)', pad=10)
+ax.set_title(f'Confusion Matrix — Real 100 ppm Holdout\n(Retrained XGBoost, Accuracy = {val["correct"].mean():.1%})', pad=10)
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, 'fig5_confusion_matrix.png'))
 plt.close(fig)
@@ -302,16 +309,21 @@ print("Generating fig6_accuracy_comparison.png ...")
 fig, ax = plt.subplots(figsize=(6.5, 3.8))
 
 categories = ['Overall', 'Acetone', 'Ethanol', 'Isopropanol', 'Methanol']
-legacy_acc = [25.0, 100.0, 0.0, 0.0, 0.0]
-retrained_acc = [91.7, 100.0, 66.7, 100.0, 100.0]
-svm_acc = [100.0, 100.0, 100.0, 100.0, 100.0]
+legacy_acc = [25.0, 100.0, 0.0, 0.0, 0.0]  # historical legacy benchmark (documented constant)
+svm_acc = [100.0, 100.0, 100.0, 100.0, 100.0]  # LOCO-CV benchmark (evaluate_model.py)
+overall_pct = val['correct'].mean() * 100.0
+per_gas_pct = [
+    val.loc[val['gas_true'] == g, 'correct'].mean() * 100.0 if (val['gas_true'] == g).any() else 0.0
+    for g in GAS_ORDER
+]
+retrained_acc = [overall_pct] + per_gas_pct
 
 x = np.arange(len(categories))
 width = 0.26
 
 bars1 = ax.bar(x - width, legacy_acc, width, label='Legacy (UCI + polluted)',
                color='#D32F2F', edgecolor='#222', linewidth=0.6, alpha=0.85)
-bars2 = ax.bar(x, retrained_acc, width, label='Retrained XGBoost (91.7%)',
+bars2 = ax.bar(x, retrained_acc, width, label=f'Retrained XGBoost ({overall_pct:.1f}%)',
                color='#388E3C', edgecolor='#222', linewidth=0.6, alpha=0.85)
 bars3 = ax.bar(x + width, svm_acc, width, label='Linear SVM / LOCO CV (100%)',
                color='#1976D2', edgecolor='#222', linewidth=0.6, alpha=0.85)
@@ -319,21 +331,21 @@ bars3 = ax.bar(x + width, svm_acc, width, label='Linear SVM / LOCO CV (100%)',
 for bar, v in zip(bars1, legacy_acc):
     if v > 0:
         ax.text(bar.get_x() + bar.get_width() / 2, v + 1.8,
-                f'{v:.0f}%', ha='center', va='bottom', fontsize=7.5, color='#D32F2F', fontweight='bold')
+                f'{v:.0f}%', ha='center', va='bottom', fontsize=6.5, color='#D32F2F', fontweight='bold')
 for bar, v in zip(bars2, retrained_acc):
     ax.text(bar.get_x() + bar.get_width() / 2, v + 1.8,
-            f'{v:.1f}%', ha='center', va='bottom', fontsize=7.5, color='#2E7D32', fontweight='bold')
+            f'{v:.1f}%', ha='center', va='bottom', fontsize=6.5, color='#2E7D32', fontweight='bold')
 for bar, v in zip(bars3, svm_acc):
     ax.text(bar.get_x() + bar.get_width() / 2, v + 1.8,
-            f'{v:.0f}%', ha='center', va='bottom', fontsize=7.5, color='#1565C0', fontweight='bold')
+            f'{v:.0f}%', ha='center', va='bottom', fontsize=6.5, color='#1565C0', fontweight='bold')
 
 ax.set_ylabel('Classification Accuracy (%)')
 ax.set_title('Classification Performance on Real 100 ppm Holdout Data', pad=10)
 ax.set_xticks(x)
 ax.set_xticklabels(categories, fontsize=9.5)
-ax.set_ylim(0, 130)
+ax.set_ylim(0, 150)
 ax.axhline(y=25, color='gray', linestyle='--', linewidth=0.6, alpha=0.6)
-ax.legend(loc='upper right', framealpha=0.92, fontsize=8.5, ncol=1)
+ax.legend(loc='upper right', framealpha=0.92, fontsize=8, ncol=1)
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 ax.grid(axis='y', linestyle='--', alpha=0.35)
@@ -364,11 +376,13 @@ ax.set_title('Prediction Confidence on Real 100 ppm Holdout', pad=10)
 ax.axhline(y=0.25, color='gray', linestyle=':', linewidth=0.7, alpha=0.7, label='Random Chance (25%)')
 ax.set_ylim(0.40, 1.05)
 
+n_total = len(val)
+n_correct = int(val['correct'].sum())
 handles = [
     Line2D([0], [0], marker='o', color='w', markerfacecolor='gray',
-           markeredgecolor='black', markersize=8, label='Correct (11/12)'),
+           markeredgecolor='black', markersize=8, label=f'Correct ({n_correct}/{n_total})'),
     Line2D([0], [0], marker='X', color='w', markerfacecolor='gray',
-           markeredgecolor='red', markersize=10, label='Misclassified (1/12)'),
+           markeredgecolor='red', markersize=10, label=f'Misclassified ({n_total - n_correct}/{n_total})'),
 ]
 for g, lbl in zip(GAS_ORDER, GAS_LABELS):
     handles.append(Line2D([0], [0], marker='s', color='w',
@@ -382,6 +396,52 @@ fig.savefig(os.path.join(OUT, 'fig7_confidence_analysis.png'))
 plt.close(fig)
 print("  ✓ fig7_confidence_analysis.png")
 
-print(f"\n✅ All 7 IEEE camera-ready figures generated successfully in {OUT}/:")
+# ═══════════════════════════════════════════════════════════════════
+# Fig 8 – I–t Current Transient (All VOCs Overlaid, Mean ± SD)
+# ═══════════════════════════════════════════════════════════════════
+print("Generating fig8_it_current_transients.png ...")
+fig, ax = plt.subplots(figsize=(7.2, 4.0))
+
+if os.path.exists(raw_path):
+    raw_df = pd.read_excel(raw_path, sheet_name='Raw_Time_Series')
+    for g, lbl in zip(GAS_ORDER, GAS_LABELS):
+        sub = raw_df[raw_df['VOC'] == lbl]
+        grp = sub.groupby('Time_within_cycle_s')['Current_nA']
+        t = grp.mean().index.to_numpy(float)
+        mean = grp.mean().to_numpy(float)
+        sd = grp.std().to_numpy(float)
+        ax.plot(t, mean, color=COLORS[g], linewidth=1.9, marker='o',
+                markersize=3.2, label=f'{lbl} (n=3)')
+        ax.fill_between(t, mean - sd, mean + sd, color=COLORS[g],
+                        alpha=0.15, linewidth=0)
+
+    # Phase regions match the Phase column: Baseline to 40 s, Exposure 60-120 s, Recovery 140-180 s
+    ax.axvspan(0, 50, color='#F2F2F2', alpha=0.65)
+    ax.axvspan(50, 130, color='gray', alpha=0.12)
+    ax.axvspan(130, 180, color='#E8F1FA', alpha=0.55)
+
+    ymin, ymax = ax.get_ylim()
+    yr = ymax - ymin
+    bottom = ymin - 0.16 * yr
+    ax.set_ylim(bottom, ymax + 0.10 * yr)
+    for xpos, text in [(25, 'Baseline'), (90, 'Exposure'), (155, 'Recovery')]:
+        ax.text(xpos, bottom + 0.035 * yr, text, ha='center', va='bottom',
+                fontsize=9, color='#333333')
+
+    ax.set_xticks(np.arange(0, 181, 20))
+    ax.set_xlabel('Time within Cycle (s)')
+    ax.set_ylabel('Measured Current $I(t)$ (nA)')
+    ax.set_title('Current Transient (I–t) of ZnO Sensor for All Target VOCs at 100 ppm\n(Mean ± SD across 3 Cycles)', pad=10)
+    ax.legend(loc='upper left', framealpha=0.92, fontsize=8.5, ncol=2)
+    ax.grid(True)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+fig.tight_layout()
+fig.savefig(os.path.join(OUT, 'fig8_it_current_transients.png'))
+plt.close(fig)
+print("  ✓ fig8_it_current_transients.png")
+
+print(f"\n✅ All 8 IEEE camera-ready figures generated successfully in {OUT}/:")
 for fn in sorted(os.listdir(OUT)):
     print(f"   {fn}")

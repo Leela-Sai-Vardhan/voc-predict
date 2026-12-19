@@ -152,8 +152,8 @@ feature (Golden Rule 5). Adopt it at the next retrain by adding `norm_slope` to
 |---|---|---|
 | `train.py` | 3-class baseline (UCI only), RF vs XGB, `StratifiedGroupKFold(5)` | `model.joblib`, `model_meta.json` |
 | `train_synth.py` | 4-class merged: UCI real + synthetic, grouped CV, reports real vs synth accuracy separately | `model.joblib`, `model_meta.json` |
-| `full_retrain.py` | **Final 4-class**: UCI + Data Set.xlsx + synthetic methanol, one 70/30 hold-out split | `model.joblib`, `model_meta.json` |
-| `integrate_new_data.py` | 3-class fast path: UCI + Data Set.xlsx (no synthetic) | `model.joblib`, `model_meta.json` |
+| `full_retrain.py` | **Final 4-class**: ZnO single-sensor domain (`extracted_features.csv` + `ZNO_PARAMS` synthetic), one 70/30 hold-out split; `--include-uci`/`--legacy` adds UCI-1081 array data | `model.joblib`, `model_meta.json`, `runs.jsonl` |
+| `tools/archive/integrate_new_data.py` | Deprecated 3-class fast path: UCI + Data Set.xlsx (no synthetic) | `model.joblib`, `model_meta.json` |
 
 Model output contract (`model_meta.json`):
 
@@ -170,9 +170,9 @@ returns `(gas, {gas: probability})`.
 ### Validation notes
 - `train.py` / `train_synth.py` use grouped CV so the 10 sensors of one recording
   never straddle train/test. This is the honest estimate.
-- `full_retrain.py` and `integrate_new_data.py` use a plain stratified 70/30
-  `train_test_split` (no group awareness) — do not compare their accuracy directly
-  with the grouped-CV numbers.
+- `full_retrain.py` and the archived `integrate_new_data.py` use a plain stratified
+  70/30 `train_test_split` (no group awareness) — do not compare their accuracy
+  directly with the grouped-CV numbers.
 
 ---
 
@@ -182,24 +182,33 @@ returns `(gas, {gas: probability})`.
 pipeline.py               Core signal processing + feature extraction + synthetic generator
 train.py                  Feature contract (FEATURES), UCI loader, 3-class training, predict()
 train_synth.py            4-class training with synthetic data (grouped CV)
-full_retrain.py           Final 4-class training: UCI + Excel data + synthetic methanol
-integrate_new_data.py     Merge Excel features into model without synthetic methanol
+full_retrain.py           Final 4-class training: ZnO domain (extracted_features + ZNO_PARAMS synthetic)
+validate_new_dataset.py   12-recording 100 ppm holdout validation (writes new_dataset_validation.csv, logs runs.jsonl)
+validate_external.py      External validation on UCI-308 flow + Zenodo drift
+external_datasets.py      Adapters for the external datasets (time/resistance contract)
 segment_and_extract.py    Detect 8 pulses per channel in Data Set.xlsx -> extracted_features.csv
 verify_final.py           Smokes the saved model, checks deliverables/figures exist
 figures.py                Report figures (Pareto-free, 300 dpi): responses, features, PCA/LDA, confusion, flow
+generate_ieee_figures.py  Generates the 8 camera-ready IEEE figures in figures/ieee/
 generate_review_visuals.py First-review visuals from Data Set.xlsx
-dl_1081.py                Download + extract UCI dataset 1081
-dl_probe.py               Fetch UCI dataset page HTML (debugging download URL)
-list_files.py             Probe HuggingFace smell-net dataset tree (exploratory)
+streamlit_app.py          Streamlit lab signal debugger (port 8501)
+api/main.py               FastAPI inference microservice
+Dashboard/                React + Vite interactive UI
+mlops_dashboard/          Auxiliary dashboard assets
 model.joblib              Trained model (joblib)
 model_meta.json           Feature list + class list for the saved model
 extracted_features.csv    Cached features from Data Set.xlsx (24 rows)
+runs.jsonl                Append-only training/validation run log
 uci1081/gsalc.csv         UCI 1081 raw CSV
 data sets/                Own sensor measurements (Excel)
+data_external/            External validation datasets (git-ignored)
 Literature Survey/        Background PPTX/DOCX
-figures/                  Generated PNGs (report + IEEE figures + review visuals)
+figures/ieee/             Camera-ready IEEE figures (fig1-fig8)
+figures/old/              Archived preliminary visuals
 docs/                     Lab protocol and reference documentation
-tools/                    Data fetch utilities, archive prototypes, scratch
+tools/data_fetch/         Download helpers (dl_1081.py, dl_probe.py, list_files.py)
+tools/archive/            Deprecated prototypes (integrate_new_data.py)
+tools/scratch/            Temporary inspection logs
 ```
 
 ---
@@ -400,8 +409,7 @@ Code:
 | `external_datasets.py` | Adapters that turn each dataset into the `time`/`resistance` contract (§2). `__main__` self-check. |
 | `validate_external.py` | Runs feature extraction + model prediction on both sets; writes `flow_modulation_features.csv`, `zenodo_drift_features.csv`. |
 
-Both datasets live under `data_external/` (≈146 MB — keep out of version control;
-there is no `.gitignore` yet).
+Both datasets live under `data_external/` (large, git-ignored via `.gitignore`).
 
 ### 16.1 UCI-308 — Gas sensor array under flow modulation
 
@@ -443,15 +451,15 @@ there is no `.gitignore` yet).
 
 | Dataset | n | In-domain grouped CV | Current model | Reading |
 |---|---|---|---|---|
-| UCI-308 flow, acetone vs ethanol | 480 | **0.831** (leave-one-experiment-out) | **0.160** | Features separate the gases (83%); the model fails to transfer across sensor platform. |
-| Zenodo drift, ethanol exposure | 232 (39 days) | — | **0.336** ethanol-recall | Predictions scatter acetone/isopropanol; strong per-day feature drift. |
+| UCI-308 flow, acetone vs ethanol | 480 | **0.838** (leave-one-experiment-out) | **0.008** | Features separate the gases (84%); the model does not transfer across sensor platform. |
+| Zenodo drift, ethanol exposure | 232 (39 days) | — | **0.009** ethanol-recall | Predictions scatter methanol/acetone; strong per-day feature drift. |
 
 Per-class feature means (UCI-308, Rule 1 — scales are comparable, no renormalization needed):
 
 | gas | peak_response | response_time | rise_rate | tau_ad_1 | tau_ad_2 |
 |---|---|---|---|---|---|
-| acetone | 0.634 | 51.9 | 0.0167 | 18.7 | 19.3 |
-| ethanol | 0.579 | 69.5 | 0.0113 | 19.8 | 21.7 |
+| acetone | 0.634 | 51.9 | 0.0167 | 13.2 | 18.3 |
+| ethanol | 0.579 | 69.5 | 0.0113 | 14.7 | 26.9 |
 
 Feature drift across 39 days (max day-range / overall mean):
 
@@ -460,11 +468,11 @@ Feature drift across 39 days (max day-range / overall mean):
 | peak_response | 2.23 |
 | response_time | 1.63 |
 | rise_rate | 1.11 |
-| tau_ad_1 | 11.73 |
-| tau_ad_2 | 3.06 |
+| tau_ad_1 | 2.77 |
+| tau_ad_2 | 3.01 |
 
-**Interpretation.** The 16% transfer score is a **sensor-domain gap, not a feature
-bug**: the same 5 features reach 83% grouped CV on the external sensor. Figaro TGS
+**Interpretation.** The ~1% transfer score is a **sensor-domain gap, not a feature
+bug**: the same 5 features reach 84% grouped CV on the external sensor. Figaro TGS
 array at vol% concentrations vs ZnO at 100 ppm is a genuinely different physical
 system. Do not "fix" the model to chase these numbers; treat external accuracy as a
 diagnostic, and only merge external data into training if you also apply the ratio
@@ -546,14 +554,15 @@ When unconstrained curve fitting (`_fit_two_term`) encounters smooth or sparse t
 | **Legacy Multi-Sensor** | All 5 features | Holdout (100 ppm) | **25.0% (3/12)** | Collapsed all predictions to Acetone |
 
 ### 18.4 Camera-Ready IEEE Figures (300 DPI)
-All figures generated by `python generate_ieee_figures.py` into `figures/`:
-* `fig6_confusion_retrained.png`: 4×4 confusion matrix on real 100 ppm holdout (91.7% accuracy).
-* `fig7_feature_importance.png`: XGBoost split gain breakdown ($dS/dt = 47.3\%$).
-* `fig8_feature_violin.png`: Clean per-gas distributions for $S_{max}, dS/dt, \tau_1, \tau_2$.
-* `fig9_accuracy_comparison.png`: Architectural progression (25% → 91.7% → 100% SVM), legend overlap resolved.
-* `fig10_real_feature_scatter.png`: 2D scatter plots demonstrating linear cluster separability.
-* `fig11_training_distribution.png`: Complete 4-class training distributions (including Methanol).
-* `fig12_confidence_analysis.png`: Prediction confidence markers across all 12 holdout recordings.
+All figures generated by `python generate_ieee_figures.py` into `figures/ieee/`:
+* `fig1_transient_responses.png`: (a) measured conduction current $I(t)$, (b) normalized dynamic response $S(t)$.
+* `fig2_feature_boxplots.png`: Rectangular box plots of $S_{max}$, $dS/dt$, $\tau_{ad,1}$, $\tau_{ad,2}$.
+* `fig3_feature_scatter.png`: 2D feature projections showing physical cluster separation.
+* `fig4_feature_importance.png`: XGBoost split-gain ranking ($dS/dt = 47.3\%$).
+* `fig5_confusion_matrix.png`: 4×4 confusion matrix on real 100 ppm holdout (91.7% accuracy).
+* `fig6_accuracy_comparison.png`: Architectural progression (Legacy 25% → XGBoost 91.7% → Linear SVM 100%).
+* `fig7_confidence_analysis.png`: Prediction confidence markers across all 12 holdout recordings.
+* `fig8_it_current_transients.png`: Overlaid I–t current transients for all 4 VOCs at 100 ppm (mean ± SD over 3 cycles) with phase shading — generated from `Raw_Time_Series`.
 
 
 

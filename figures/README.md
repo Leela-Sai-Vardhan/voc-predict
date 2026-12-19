@@ -11,7 +11,8 @@ figures/
 │   ├── fig4_feature_importance.png
 │   ├── fig5_confusion_matrix.png
 │   ├── fig6_accuracy_comparison.png
-│   └── fig7_confidence_analysis.png
+│   ├── fig7_confidence_analysis.png
+│   └── fig8_it_current_transients.png
 │
 ├── old/                        # Archived preliminary, exploratory, and review assets
 │   ├── fig1_synthetic_responses.png    (preliminary synthetic curves)
@@ -45,6 +46,7 @@ All figures in `figures/ieee/` follow standard **IEEE Transactions format** (Tim
 | **Fig. 5** | `fig5_confusion_matrix.png` | **VI. Experimental Results** | *Confusion matrix of the retrained 4-class classifier evaluated on 12 unseen real 100 ppm sensor recordings, achieving 91.7% overall holdout accuracy with 100% precision on Methanol, Acetone, and Isopropanol.* |
 | **Fig. 6** | `fig6_accuracy_comparison.png` | **VI. Experimental Results & Discussion** | *Comparative classification performance across model architectures: Legacy cross-sensor model (25.0%), retrained domain-aligned XGBoost (91.7%), and maximum-margin Linear SVM (100.0% under Leave-One-Cycle-Out cross-validation).* |
 | **Fig. 7** | `fig7_confidence_analysis.png` | **VI. Experimental Results & Discussion** | *Per-sample prediction confidence across 3 experimental measurement cycles. Correct predictions exhibit high confidence ($0.71\text{--}0.999$), with a single interpolation-induced misclassification marked.* |
+| **Fig. 8** | `fig8_it_current_transients.png` | **II. Sensor Operation & Physical Dynamics** | *Overlaid current transient $I(t)$ for Acetone, Ethanol, Isopropanol, and Methanol at 100 ppm (mean $\pm$ SD across $n=3$ cycles), with Baseline, Exposure, and Recovery phases shaded.* |
 
 ---
 

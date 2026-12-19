@@ -14,7 +14,7 @@
 | **Inference Hub** | **READY** | FastAPI (`api/main.py`, port 8000) for `/predict`, `/health`, `/features`. |
 | **Debugger** | **READY** | Streamlit (`streamlit_app.py`, port 8501) for raw signal inspection. |
 | **Physical Sensor Feasibility** | **VERIFIED (100%)** | Real 100 ppm data achieves **100% (12/12) accuracy** under Leave-One-Cycle-Out CV. |
-| **Active Model Artifact** | **RETRAINED & VERIFIED** | `model.joblib` retrained on clean ZnO domain (peaks 0.04–0.39 + `ZNO_PARAMS`). Internal split: **97.3% Acc / 0.973 F1**. Real 100 ppm holdout: **83.3% Acc (10/12)**. |
+| **Active Model Artifact** | **RETRAINED & VERIFIED** | `model.joblib` retrained on clean ZnO domain (peaks 0.04–0.39 + `ZNO_PARAMS`). Internal split: **97.3% Acc / 0.973 F1**. Real 100 ppm holdout: **91.7% Acc (11/12)**. |
 
 ---
 
@@ -73,11 +73,11 @@ Downloaded two open datasets into `data_external/` to test generalization beyond
 
 | Dataset | n | In-domain grouped CV | Current model | Conclusion |
 | :--- | :--- | :--- | :--- | :--- |
-| **UCI-308 flow modulation** (acetone vs ethanol, 16 MOX, 25 Hz) | 480 | **83.1%** | **16.0%** | Features are valid; model fails cross-sensor transfer (Figaro TGS @ vol% vs ZnO @ 100 ppm). |
-| **Zenodo drift** (ethanol, 62 MOX, 39 days) | 232 | — | **33.6%** ethanol-recall | Domain gap + strong per-day feature drift (`tau_ad_1` 11.7×, `peak_response` 2.2× day-range/mean). |
+| **UCI-308 flow modulation** (acetone vs ethanol, 16 MOX, 25 Hz) | 480 | **83.8%** | **0.8%** | Features are valid; model fails cross-sensor transfer (Figaro TGS @ vol% vs ZnO @ 100 ppm). |
+| **Zenodo drift** (ethanol, 62 MOX, 39 days) | 232 | — | **0.9%** ethanol-recall | Domain gap + strong per-day feature drift (`tau_ad_1` 2.8×, `peak_response` 2.2× day-range/mean). |
 
-**Key finding:** the 16% score is a *sensor-platform domain gap*, not a feature bug —
-the same 5 features reach 83% leave-one-experiment-out accuracy on the external
+**Key finding:** the ~1% score is a *sensor-platform domain gap*, not a feature bug —
+the same 5 features reach 84% leave-one-experiment-out accuracy on the external
 sensor. External accuracy is a diagnostic, not a training target.
 
 **Parsing gotchas captured:** UCI-308 stores normalized `dR` (reconstruct
@@ -105,13 +105,14 @@ space-delimited with a UTF-8 BOM (`encoding='utf-8-sig', delimiter=r'\s+'`,
    * Confirms 100% linear physical separability across all four VOCs on the ZnO sensor platform.
 
 3. **IEEE Camera-Ready Figures Generated (300 DPI)**:
-   * `figures/fig6_confusion_retrained.png`: Confusion matrix (91.7% holdout).
-   * `figures/fig7_feature_importance.png`: Feature gain ranking ($dS/dt = 47.3\%$).
-   * `figures/fig8_feature_violin.png`: Clean per-gas distributions on real data.
-   * `figures/fig9_accuracy_comparison.png`: Legacy (25%) vs XGBoost (91.7%) vs Linear SVM (100%), with legend overlap resolved.
-   * `figures/fig10_real_feature_scatter.png`: 2D scatter showing physical cluster separation.
-   * `figures/fig11_training_distribution.png`: Complete 4-class training distributions (including Methanol).
-   * `figures/fig12_confidence_analysis.png`: Per-sample prediction confidence.
+   * `figures/ieee/fig1_transient_responses.png`: (a) conduction current I(t), (b) normalized response S(t).
+   * `figures/ieee/fig2_feature_boxplots.png`: Feature distributions across VOCs.
+   * `figures/ieee/fig3_feature_scatter.png`: 2D cluster separability.
+   * `figures/ieee/fig4_feature_importance.png`: XGBoost gain ranking ($dS/dt = 47.3\%$).
+   * `figures/ieee/fig5_confusion_matrix.png`: 4×4 confusion matrix (91.7% holdout).
+   * `figures/ieee/fig6_accuracy_comparison.png`: Legacy (25%) vs XGBoost (91.7%) vs Linear SVM (100%).
+   * `figures/ieee/fig7_confidence_analysis.png`: Per-sample prediction confidence.
+   * `figures/ieee/fig8_it_current_transients.png`: I–t current transients for all 4 VOCs (mean ± SD, 3 cycles).
 
 ---
 

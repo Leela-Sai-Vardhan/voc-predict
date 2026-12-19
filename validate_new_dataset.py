@@ -8,6 +8,7 @@ interpolation, extracts pipeline features, and scores the current model.
 This dataset is too small/sparse (12 recordings, 10 pts each, single 100 ppm)
 to train from scratch, so it is used strictly as validation.
 """
+import datetime
 import numpy as np
 import pandas as pd
 import joblib, json
@@ -79,6 +80,19 @@ def main():
     print()
     df.to_csv("new_dataset_validation.csv", index=False)
     print("Saved detailed results to new_dataset_validation.csv")
+
+    run_log = {
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "script": "validate_new_dataset.py",
+        "model": MODEL,
+        "classes": gases,
+        "features": features,
+        "samples": len(df),
+        "real_data_accuracy": round(float(df["correct"].mean()), 4),
+    }
+    with open("runs.jsonl", "a") as f:
+        f.write(datetime.datetime.now(datetime.timezone.utc).isoformat() + " " + json.dumps(run_log) + "\n")
+    print("Logged run to runs.jsonl")
 
 
 if __name__ == "__main__":
